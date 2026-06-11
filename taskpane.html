@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hoff Docs Tagger</title>
+<script src="https://appsforoffice.microsoft.com/lib/1.1/hosted/office.js" type="text/javascript"></script>
+<style>
+:root {
+  --bg:      #16161e;
+  --card:    #1e1e2a;
+  --card2:   #232330;
+  --border:  #2a2a3a;
+  --accent:  #7f77dd;
+  --hot:     #e8714a;
+  --teal:    #1d9e75;
+  --text:    #e8e8f0;
+  --muted:   #8888aa;
+  --r:       7px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;font-family:'Segoe UI',Arial,sans-serif;font-size:13px;background:var(--bg);color:var(--text)}
+
+/* ── Layout ── */
+.layout{display:flex;flex-direction:column;height:100vh}
+.header{background:var(--card);border-bottom:1px solid var(--border);padding:10px 14px;flex-shrink:0}
+.header-name{font-size:13px;font-weight:700;color:var(--accent);letter-spacing:.3px}
+.header-firm{font-size:10px;color:var(--muted);margin-top:1px}
+.body{flex:1;overflow-y:auto;padding:12px 14px;display:flex;flex-direction:column;gap:14px}
+
+/* ── Section labels ── */
+.sec-label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.9px;color:var(--muted);margin-bottom:6px}
+
+/* ── Status bar ── */
+#status{border-radius:var(--r);padding:7px 10px;font-size:11px;display:none}
+#status.show{display:block}
+#status.ok  {background:rgba(29,158,117,.12);border:1px solid rgba(29,158,117,.3);color:var(--teal)}
+#status.err {background:rgba(232,113,74,.12);border:1px solid rgba(232,113,74,.3);color:var(--hot)}
+#status.inf {background:rgba(127,119,221,.1);border:1px solid rgba(127,119,221,.25);color:var(--accent)}
+
+/* ── Selection preview ── */
+#sel-box{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:9px 11px;font-size:12px;min-height:46px;color:var(--muted);font-style:italic;word-break:break-word;line-height:1.45;transition:border-color .15s}
+#sel-box.live{color:var(--text);font-style:normal;border-color:rgba(127,119,221,.35)}
+
+/* ── Buttons ── */
+.btn{border:none;border-radius:6px;padding:7px 11px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;transition:opacity .12s,background .12s;line-height:1}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.btn-acc{background:var(--accent);color:#fff}
+.btn-acc:hover:not(:disabled){opacity:.82}
+.btn-sec{background:var(--card);border:1px solid var(--border);color:var(--text)}
+.btn-sec:hover:not(:disabled){background:var(--card2)}
+.btn-teal{background:rgba(29,158,117,.14);border:1px solid rgba(29,158,117,.3);color:var(--teal)}
+.btn-teal:hover:not(:disabled){background:rgba(29,158,117,.24)}
+.btn-hot{background:rgba(232,113,74,.11);border:1px solid rgba(232,113,74,.28);color:var(--hot)}
+.btn-hot:hover:not(:disabled){background:rgba(232,113,74,.2)}
+.btn-row{display:flex;gap:6px;flex-wrap:wrap}
+
+/* ── Selected field badge ── */
+#sel-field-badge{display:none;background:rgba(127,119,221,.14);border:1px solid rgba(127,119,221,.38);border-radius:6px;padding:6px 10px;font-size:12px;color:var(--accent);font-weight:600;margin-top:8px}
+#sel-field-badge.show{display:block}
+
+/* ── Block name panel ── */
+#block-panel{display:none;background:var(--card);border:1px solid var(--accent);border-radius:var(--r);padding:10px 12px;margin-top:8px}
+#block-panel.show{display:block}
+.block-lbl{font-size:10px;color:var(--muted);margin-bottom:5px}
+#block-name{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:7px 10px;font-size:12px;color:var(--text);font-family:inherit;outline:none;text-transform:uppercase;letter-spacing:.4px}
+#block-name:focus{border-color:var(--accent)}
+#block-name::placeholder{text-transform:none;color:var(--muted)}
+.block-actions{display:flex;gap:6px;margin-top:8px}
+
+/* ── Replace-all checkbox ── */
+.cb-row{display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:8px}
+.cb-row input{accent-color:var(--accent);cursor:pointer;width:14px;height:14px;flex-shrink:0}
+.cb-lbl{font-size:12px;color:var(--text);cursor:pointer}
+
+/* ── Divider ── */
+.div{height:1px;background:var(--border)}
+
+/* ── Search & field list ── */
+.search-wrap{position:relative}
+.search-wrap::before{content:'⌕';position:absolute;left:9px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:14px;pointer-events:none}
+#field-search{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:7px 9px 7px 28px;font-size:12px;color:var(--text);font-family:inherit;outline:none}
+#field-search:focus{border-color:var(--accent)}
+
+/* ── Custom field row ── */
+.custom-row{display:flex;gap:6px;margin-top:7px}
+#custom-input{flex:1;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:7px 10px;font-size:12px;color:var(--text);font-family:inherit;outline:none}
+#custom-input:focus{border-color:var(--accent)}
+#custom-input::placeholder{color:var(--muted)}
+
+/* ── Field list ── */
+#field-list{margin-top:8px;max-height:280px;overflow-y:auto;border-radius:var(--r)}
+.fg-label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);padding:8px 6px 4px}
+.fi{display:flex;align-items:center;gap:7px;padding:5px 8px;border-radius:6px;cursor:pointer;transition:background .1s}
+.fi:hover{background:var(--card2)}
+.fi.active{background:rgba(127,119,221,.15);color:var(--accent)}
+.fi-dot{width:5px;height:5px;border-radius:50%;background:var(--border);flex-shrink:0;transition:background .1s}
+.fi.active .fi-dot{background:var(--accent)}
+.fi-name{font-size:12px;line-height:1.4}
+.fi.grammar-tag{color:var(--muted)}
+.fi.grammar-tag.active{color:var(--accent)}
+.fi-empty{font-size:12px;color:var(--muted);padding:8px 6px;font-style:italic}
+
+/* ── Auto-scan ── */
+#scan-result{font-size:11px;color:var(--muted);margin-top:6px}
+
+/* ── Unknown list ── */
+#unknown-list{display:flex;flex-direction:column;gap:3px}
+.unk-item{display:flex;align-items:flex-start;gap:7px;font-size:12px;color:var(--hot);padding:3px 0}
+.unk-dot{width:14px;height:14px;border-radius:50%;background:rgba(232,113,74,.2);display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;flex-shrink:0;margin-top:1px}
+#unknown-empty{font-size:12px;color:var(--muted);font-style:italic}
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar{width:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
+::-webkit-scrollbar-thumb:hover{background:var(--muted)}
+</style>
+</head>
+<body>
+
+<div class="layout">
+  <div class="header">
+    <div class="header-name">&#9679; Hoff Docs Tagger</div>
+    <div class="header-firm">Mombach, Boyle, Hardin &amp; Simmons, P.A.</div>
+  </div>
+
+  <div class="body">
+
+    <!-- Status -->
+    <div id="status"></div>
+
+    <!-- Current selection -->
+    <div>
+      <div class="sec-label">Current Selection</div>
+      <div id="sel-box">Select text in the document&hellip;</div>
+      <div id="sel-field-badge"></div>
+    </div>
+
+    <!-- Action buttons -->
+    <div>
+      <div class="btn-row">
+        <button class="btn btn-acc"  id="btn-field"   onclick="tagAsField()"      disabled>Tag as Field</button>
+        <button class="btn btn-sec"  id="btn-block"   onclick="startBlock()"      disabled>Tag as Block</button>
+        <button class="btn btn-hot"  id="btn-unknown" onclick="tagAsUnknown()"    disabled>Unknown</button>
+      </div>
+
+      <!-- Block naming panel -->
+      <div id="block-panel">
+        <div class="block-lbl">Group name &mdash; will be uppercased automatically</div>
+        <input id="block-name" type="text" placeholder="e.g. SIGNATORY CONFIGURATION"
+               oninput="this.value=this.value.toUpperCase()"
+               onkeydown="if(event.key==='Enter')confirmBlock()">
+        <div class="block-actions">
+          <button class="btn btn-acc" onclick="confirmBlock()">Confirm Block</button>
+          <button class="btn btn-sec" onclick="cancelBlock()">Cancel</button>
+        </div>
+      </div>
+
+      <!-- Replace all checkbox -->
+      <label class="cb-row">
+        <input type="checkbox" id="replace-all-cb">
+        <span class="cb-lbl">Replace all identical text in document</span>
+      </label>
+    </div>
+
+    <div class="div"></div>
+
+    <!-- Field picker -->
+    <div>
+      <div class="sec-label">Pick a Field</div>
+
+      <div class="search-wrap">
+        <input id="field-search" type="text" placeholder="Search fields&hellip;" oninput="renderFields(this.value)" autocomplete="off">
+      </div>
+
+      <div class="custom-row">
+        <input id="custom-input" type="text" placeholder="New custom field name&hellip;"
+               onkeydown="if(event.key==='Enter')addCustomField()">
+        <button class="btn btn-sec" onclick="addCustomField()">+ Add</button>
+      </div>
+
+      <div id="field-list"></div>
+    </div>
+
+    <div class="div"></div>
+
+    <!-- Auto-scan -->
+    <div>
+      <div class="sec-label">Auto-Scan Candidates</div>
+      <div class="btn-row">
+        <button class="btn btn-teal" onclick="highlightCandidates()">Highlight Candidates</button>
+        <button class="btn btn-sec"  onclick="clearHighlights()">Clear</button>
+      </div>
+      <div id="scan-result"></div>
+    </div>
+
+    <div class="div"></div>
+
+    <!-- Unknown fields list -->
+    <div>
+      <div class="sec-label">Unknown Fields (<span id="unk-count">0</span>)</div>
+      <div id="unknown-list"></div>
+      <div id="unknown-empty">No unknown fields tagged yet.</div>
+    </div>
+
+  </div><!-- /body -->
+</div><!-- /layout -->
+
+<script>
+'use strict'
+
+// ── Field data ─────────────────────────────────────────────
+
+const STANDARD_FIELDS = [
+  // Borrower
+  'Borrower Name', 'Borrower Entity Type', 'Borrower Address',
+  'Borrower Address Line 1', 'Borrower Address Line 2',
+  'Borrower Attention for Notice', 'Borrower Signatory', 'Borrower Signatory Title',
+  'Borrower Tax ID Number', 'Borrower Copy To',
+  'Borrower Copy To Address Line 1', 'Borrower Copy To Address Line 2',
+  'Borrower Copy To Address Line 3',
+  // Guarantor
+  'Guarantor Name', 'Guarantor Entity Type',
+  'Guarantor Signatory', 'Guarantor Signatory Title',
+  'Guarantor Address Line 1', 'Guarantor Address Line 2',
+  'Guarantor Attention for Notice', 'Guarantor Relationship to Borrower',
+  'Type of Guaranty', "Date of Guarantor's Financial Statement",
+  // Loan
+  'Loan Amount', 'Maximum Future Advance Amount', 'Interest Rate',
+  'Loan Number', 'Property Address', 'Property County',
+  'Title Insurance Company', 'Commitment Letter Date',
+  // Date
+  'Month of Closing', 'Day of Closing', 'Year',
+  // Firm
+  'Loan Officer', 'Loan Officer Title', 'MBHS Attorney',
+]
+
+const GRAMMAR_FIELDS = [
+  'Borrower Pronoun Possessive', 'Borrower Pronoun Object', 'Borrower Pronoun Subject',
+  'Guarantor Label', 'Guarantor Verb', 'Guarantor Pronoun Possessive',
+  'Guarantor Noun Obligation', 'Guarantor Verb Has',
+]
+
+// ── State ──────────────────────────────────────────────────
+
+let selText       = ''
+let selectedField = null
+let recentFields  = loadRecent()
+let customFields  = []
+let unknownFields = []
+let selTimer      = null
+
+// ── Office init ────────────────────────────────────────────
+
+Office.onReady(function (info) {
+  if (info.host !== Office.HostType.Word) {
+    showStatus('Open this add-in inside Microsoft Word.', 'err')
+    return
+  }
+  renderFields('')
+  renderUnknown()
+
+  // Listen for selection changes
+  Office.context.document.addHandlerAsync(
+    Office.EventType.DocumentSelectionChanged,
+    function () {
+      clearTimeout(selTimer)
+      selTimer = setTimeout(refreshSelection, 280)
+    }
+  )
+
+  // Initial selection read
+  refreshSelection()
+
+  // Auto-highlight candidates on open
+  highlightCandidates(true)
+})
+
+// ── Selection ──────────────────────────────────────────────
+
+function refreshSelection () {
+  Office.context.document.getSelectedDataAsync(
+    Office.CoercionType.Text,
+    function (r) {
+      if (r.status !== Office.AsyncResultStatus.Succeeded) return
+      const text = (r.value || '').trim()
+      selText = text
+      const box = document.getElementById('sel-box')
+      if (text) {
+        box.className = 'live'
+        // Trim preview to 120 chars
+        box.textContent = text.length > 120 ? text.slice(0, 120) + '…' : text
+      } else {
+        box.className = ''
+        box.textContent = 'Select text in the document…'
+      }
+      updateActionButtons()
+    }
+  )
+}
+
+function updateActionButtons () {
+  const hasSel   = selText.length > 0
+  const hasField = selectedField !== null
+  document.getElementById('btn-field').disabled   = !(hasSel && hasField)
+  document.getElementById('btn-block').disabled   = !hasSel
+  document.getElementById('btn-unknown').disabled = !(hasSel && hasField)
+}
+
+// ── Tag as Field ───────────────────────────────────────────
+
+function tagAsField () {
+  if (!selText || !selectedField) return
+  const tag = `[[${selectedField}]]`
+  const doAll = document.getElementById('replace-all-cb').checked
+
+  if (doAll && selText.trim()) {
+    Word.run(function (ctx) {
+      var hits = ctx.document.body.search(selText, { matchCase: true, matchWholeWord: false })
+      ctx.load(hits)
+      return ctx.sync().then(function () {
+        hits.items.forEach(function (r) { r.insertText(tag, 'Replace') })
+        return ctx.sync()
+      })
+    }).then(function () {
+      addRecent(selectedField)
+      showStatus('✓ Tagged all “' + selText.slice(0, 40) + '” as ' + tag, 'ok')
+      refreshSelection()
+    }).catch(function (e) {
+      showStatus('Error: ' + e.message, 'err')
+    })
+  } else {
+    Office.context.document.setSelectedDataAsync(tag, function (r) {
+      if (r.status !== Office.AsyncResultStatus.Succeeded) {
+        showStatus('Could not replace selection. Click in the document first.', 'err')
+        return
+      }
+      addRecent(selectedField)
+      showStatus('✓ Tagged as ' + tag, 'ok')
+      refreshSelection()
+    })
+  }
+}
+
+// ── Tag as Block ───────────────────────────────────────────
+
+function startBlock () {
+  const panel = document.getElementById('block-panel')
+  panel.classList.toggle('show')
+  if (panel.classList.contains('show')) {
+    document.getElementById('block-name').focus()
+  }
+}
+
+function cancelBlock () {
+  document.getElementById('block-panel').classList.remove('show')
+  document.getElementById('block-name').value = ''
+}
+
+function confirmBlock () {
+  const nameEl = document.getElementById('block-name')
+  const groupName = nameEl.value.trim().toUpperCase()
+  if (!groupName) {
+    nameEl.focus()
+    showStatus('Enter a group name before confirming.', 'err')
+    return
+  }
+  if (!selText) {
+    showStatus('No text selected in the document.', 'err')
+    return
+  }
+
+  const tag = '[[[' + groupName + ': ' + selText + ']]]'
+
+  Office.context.document.setSelectedDataAsync(tag, function (r) {
+    if (r.status !== Office.AsyncResultStatus.Succeeded) {
+      showStatus('Could not replace selection. Click in the document first.', 'err')
+      return
+    }
+    showStatus('✓ Wrapped as [[[' + groupName + ']]]', 'ok')
+    cancelBlock()
+    refreshSelection()
+  })
+}
+
+// ── Mark as Unknown ────────────────────────────────────────
+
+function tagAsUnknown () {
+  if (!selText || !selectedField) return
+  const tag = '[[' + selectedField + ']]'
+
+  Office.context.document.setSelectedDataAsync(tag, function (r) {
+    if (r.status !== Office.AsyncResultStatus.Succeeded) {
+      showStatus('Could not replace selection.', 'err')
+      return
+    }
+    addRecent(selectedField)
+    if (!unknownFields.includes(selectedField)) {
+      unknownFields.push(selectedField)
+      renderUnknown()
+    }
+    showStatus('✓ Tagged as unknown: ' + tag, 'ok')
+    refreshSelection()
+  })
+}
+
+// ── Field list ─────────────────────────────────────────────
+
+function renderFields (query) {
+  const q = (query || '').toLowerCase().trim()
+  const list = document.getElementById('field-list')
+
+  function match (name) {
+    return !q || name.toLowerCase().includes(q)
+  }
+
+  let html = ''
+
+  // Recently used (only when not searching)
+  if (!q && recentFields.length) {
+    html += '<div class="fg-label">Recently Used</div>'
+    recentFields.forEach(function (name) {
+      html += fieldItem(name, false, 'recent')
+    })
+  }
+
+  // Custom fields added this session
+  const matchedCustom = customFields.filter(match)
+  if (matchedCustom.length) {
+    html += '<div class="fg-label">Custom</div>'
+    matchedCustom.forEach(function (name) { html += fieldItem(name, false, 'custom') })
+  }
+
+  // Standard fields
+  const matchedStd = STANDARD_FIELDS.filter(match)
+  if (matchedStd.length) {
+    html += '<div class="fg-label">Standard Fields</div>'
+    matchedStd.forEach(function (name) { html += fieldItem(name, false, 'std') })
+  }
+
+  // Grammar tags
+  const matchedGr = GRAMMAR_FIELDS.filter(match)
+  if (matchedGr.length) {
+    html += '<div class="fg-label">Grammar Tags (auto-generated)</div>'
+    matchedGr.forEach(function (name) { html += fieldItem(name, true, 'gr') })
+  }
+
+  if (!html) {
+    html = '<div class="fi-empty">No fields match “' + escHtml(query) + '”</div>'
+  }
+
+  list.innerHTML = html
+
+  // Re-apply active state
+  if (selectedField) {
+    const active = list.querySelector('[data-name="' + CSS.escape(selectedField) + '"]')
+    if (active) active.classList.add('active')
+  }
+}
+
+function fieldItem (name, isGrammar, group) {
+  return (
+    '<div class="fi' + (isGrammar ? ' grammar-tag' : '') + '"' +
+    ' data-name="' + escAttr(name) + '"' +
+    ' data-group="' + group + '"' +
+    ' onclick="selectField(' + escJs(name) + ')"' +
+    ' ondblclick="selectField(' + escJs(name) + ');tagAsField()">' +
+    '<div class="fi-dot"></div>' +
+    '<span class="fi-name">' + escHtml(name) + '</span>' +
+    '</div>'
+  )
+}
+
+function selectField (name) {
+  selectedField = name
+
+  // Update all fi active states
+  document.querySelectorAll('.fi').forEach(function (el) {
+    el.classList.toggle('active', el.dataset.name === name)
+  })
+
+  const badge = document.getElementById('sel-field-badge')
+  badge.textContent = 'Field: [[' + name + ']]'
+  badge.classList.add('show')
+
+  updateActionButtons()
+}
+
+// ── Custom fields ──────────────────────────────────────────
+
+function addCustomField () {
+  const input = document.getElementById('custom-input')
+  const raw   = input.value.trim()
+  if (!raw) return
+
+  // Title-case the field name
+  const name = raw.replace(/\b\w/g, function (c) { return c.toUpperCase() })
+
+  if (!customFields.includes(name) && !STANDARD_FIELDS.includes(name)) {
+    customFields.push(name)
+  }
+
+  input.value = ''
+  renderFields(document.getElementById('field-search').value)
+  selectField(name)
+}
+
+// ── Recent fields ──────────────────────────────────────────
+
+function addRecent (name) {
+  recentFields = recentFields.filter(function (n) { return n !== name })
+  recentFields.unshift(name)
+  if (recentFields.length > 8) recentFields = recentFields.slice(0, 8)
+  saveRecent()
+  renderFields(document.getElementById('field-search').value)
+}
+
+function loadRecent () {
+  try { return JSON.parse(localStorage.getItem('hoffDocsRecent') || '[]') }
+  catch (e) { return [] }
+}
+
+function saveRecent () {
+  try { localStorage.setItem('hoffDocsRecent', JSON.stringify(recentFields)) }
+  catch (e) { /* storage unavailable */ }
+}
+
+// ── Unknown fields ─────────────────────────────────────────
+
+function renderUnknown () {
+  const list  = document.getElementById('unknown-list')
+  const empty = document.getElementById('unknown-empty')
+  document.getElementById('unk-count').textContent = unknownFields.length
+
+  if (!unknownFields.length) {
+    list.innerHTML = ''
+    empty.style.display = 'block'
+    return
+  }
+
+  empty.style.display = 'none'
+  list.innerHTML = unknownFields.map(function (name) {
+    return (
+      '<div class="unk-item">' +
+      '<div class="unk-dot">!</div>' +
+      '<span>[[' + escHtml(name) + ']]</span>' +
+      '</div>'
+    )
+  }).join('')
+}
+
+// ── Auto-scan ──────────────────────────────────────────────
+
+function highlightCandidates (silent) {
+  Word.run(function (ctx) {
+    var searches = [
+      // Dollar amounts: $1,000,000.00 or $500,000
+      { text: '\\$[0-9,]@', opts: { matchWildcards: true } },
+      // Blank underscore lines (5+ underscores = likely a blank)
+      { text: '_{5,}', opts: { matchWildcards: true } },
+      // Short underscores followed by comma (date blanks: ___, 2024)
+      { text: '___, 20', opts: { matchCase: false } },
+      // "day of" — date placeholders
+      { text: 'day of', opts: { matchCase: false } },
+      // Common "as of the __ day" patterns
+      { text: 'as of the', opts: { matchCase: false } },
+    ]
+
+    var totalFound = 0
+    var skipped    = 0
+
+    function runSearch (i) {
+      if (i >= searches.length) {
+        if (!silent) {
+          var msg = 'Found ' + totalFound + ' candidate(s)'
+          if (skipped) msg += ' (' + skipped + ' pattern(s) skipped)'
+          document.getElementById('scan-result').textContent = msg
+          showStatus('✓ ' + msg + ' — highlighted in yellow', 'inf')
+        }
+        return
+      }
+
+      var s = searches[i]
+      var found
+      try {
+        found = ctx.document.body.search(s.text, s.opts)
+      } catch (e) {
+        skipped++
+        runSearch(i + 1)
+        return
+      }
+
+      ctx.load(found)
+      ctx.sync().then(function () {
+        found.items.forEach(function (r) {
+          r.font.highlightColor = '#FFFF00'
+        })
+        totalFound += found.items.length
+        return ctx.sync()
+      }).then(function () {
+        runSearch(i + 1)
+      }).catch(function () {
+        skipped++
+        runSearch(i + 1)
+      })
+    }
+
+    runSearch(0)
+    return ctx.sync()
+  }).catch(function (e) {
+    if (!silent) showStatus('Scan error: ' + e.message, 'err')
+  })
+}
+
+function clearHighlights () {
+  Word.run(function (ctx) {
+    // Search for any highlighted text and remove the highlight
+    var body = ctx.document.body
+    body.font.highlightColor = 'None'
+    return ctx.sync()
+  }).then(function () {
+    document.getElementById('scan-result').textContent = 'Highlights cleared.'
+  }).catch(function (e) {
+    showStatus('Could not clear highlights: ' + e.message, 'err')
+  })
+}
+
+// ── Status messages ────────────────────────────────────────
+
+var statusTimer = null
+
+function showStatus (msg, type) {
+  var el = document.getElementById('status')
+  el.textContent = msg
+  el.className   = 'show ' + (type || 'inf')
+  clearTimeout(statusTimer)
+  statusTimer = setTimeout(function () {
+    el.className = ''
+  }, 4500)
+}
+
+// ── Escape helpers ─────────────────────────────────────────
+
+function escHtml (s) {
+  return String(s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+}
+function escAttr (s) { return escHtml(s) }
+function escJs   (s) { return JSON.stringify(String(s)) }
+</script>
+</body>
+</html>
